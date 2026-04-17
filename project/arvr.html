@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NephroSim UI - Medical Dashboard</title>
+
+    <!-- Modern Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            /* Medical Dark Theme Palette */
+            --bg-color: radial-gradient(circle at center, #1e1e28 0%, #0a0a10 100%);
+            --panel-bg: rgba(26, 26, 36, 0.75);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f0f0f5;
+            --text-sub: #9090a0;
+            --accent-safe: #34c759;
+            --accent-mod: #ffcc00;
+            --accent-danger: #ff3b30;
+            --accent-primary: #0a84ff;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: var(--bg-color);
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main);
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #pain-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            box-shadow: inset 0 0 0px rgba(255, 59, 48, 0);
+            pointer-events: none;
+            transition: box-shadow 0.3s ease-out;
+            z-index: 2;
+        }
+
+        /* Dashboard UI Wrapper */
+        #dashboard {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: 340px 1fr 340px;
+            grid-template-rows: 1fr auto;
+            pointer-events: none;
+            /* Let clicks pass through center */
+            z-index: 10;
+            padding: 20px;
+            box-sizing: border-box;
+            gap: 20px;
+        }
+
+        /* Glassmorphism Panels */
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            padding: 20px;
+            pointer-events: auto;
+            /* Enable clicks on panels */
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+        }
+
+        .panel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+
+        .left-panel {
+            grid-column: 1;
+            grid-row: 1;
+        }
+
+        .right-panel {
+            grid-column: 3;
+            grid-row: 1;
+        }
+
+        .bottom-panel {
+            grid-column: 2;
+            grid-row: 2;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            height: 90px;
+        }
+
+        h2 {
+            margin: 0 0 10px 0;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-primary);
+        }
+
+        h3 {
+            margin: 0 0 5px 0;
+            font-size: 0.85rem;
+            color: var(--text-sub);
+            text-transform: uppercase;
+        }
+
+        /* Controls */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 12px;
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.15);
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+            margin: 8px 0;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        select,
+        button.btn-cam {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid var(--panel-border);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select option {
+            background: #1a1a24;
+        }
+
+        .cam-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-cam {
+            flex: 1;
+            font-size: 0.8rem;
+            text-align: center;
+            transition: background 0.2s;
+        }
+
+        .btn-cam:hover,
+        .btn-cam.active {
+            background: var(--accent-primary);
+        }
+
+        button.btn-execute {
+            background: linear-gradient(135deg, #0a84ff, #005ecb);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: auto;
+        }
+
+        button.btn-execute:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(10, 132, 255, 0.4);
+        }
+
+        /* Realtime Insights Data */
+        .metric-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .metric-box {
+            background: rgba(0, 0, 0, 0.25);
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .metric-title {
+            font-size: 0.7rem;
+            color: var(--text-sub);
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .metric-value span {
+            font-size: 0.8rem;
+            font-weight: normal;
+            color: var(--text-sub);
+        }
+
+        .pain-bar-bg {
+            background: rgba(255, 255, 255, 0.1);
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .pain-bar-fill {
+            background: var(--accent-safe);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s, background 0.3s;
+        }
+
+        /* Dynamic Diagnosis */
+        .diagnosis-box {
+            border-left: 4px solid var(--accent-safe);
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            transition: border-color 0.3s;
+        }
+
+        /* Top Alerts */
+        #alerts-container {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .alert-toast {
+            background: rgba(255, 59, 48, 0.9);
+            backdrop-filter: blur(8px);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.4s, transform 0.4s;
+            transform: translateY(-20px);
+            opacity: 0;
+        }
+
+        .alert-toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .alert-toast.warning {
+            background: rgba(255, 204, 0, 0.9);
+            color: black;
+        }
+
+        .alert-toast.success {
+            background: rgba(52, 199, 89, 0.9);
+        }
+
+        /* Timeline specific */
+        .timeline-flex {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            justify-content: space-between;
+        }
+
+        .timeline-label {
+            font-size: 0.8rem;
+            text-align: center;
+            color: var(--text-sub);
+            line-height: 1.2;
+            width: 80px;
+        }
+
+        /* CSS2D Annotation */
+        .annotation {
+            background: rgba(15, 15, 20, 0.8);
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            pointer-events: none;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-sub);
+            pointer-events: none;
+            z-index: 50;
+            text-align: center;
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.152.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+
+<body>
+
+    <div id="loading">Connecting Medical Modules...<br><span style="font-size: 0.8rem;">Requires 'kidney.glb' for full
+            diagnostics</span></div>
+    <div id="pain-overlay"></div>
+    <div id="alerts-container"></div>
+
+    <!-- Underlay for full 3D interaction behind dashboard -->
+    <div id="canvas-container"></div>
+
+    <div id="dashboard">
+        <!-- LEFT PANEL: Controls -->
+        <div class="panel left-panel">
+            <h2>AI Risk Analysis</h2>
+
+            <div class="control-group">
+                <div class="control-row">
+                    <span>pH Level</span>
+                    <span id="ai-val-ph">6.0</span>
+                </div>
+                <input type="range" id="ai-slider-ph" min="4.5" max="8.0" step="0.1" value="6.0">
+            </div>
+
+            <div class="control-group">
+                <div class="control-row">
+                    <span>Calcium (calc)</span>
+                    <span id="ai-val-calc">4.0</span>
+                </div>
+                <input type="range" id="ai-slider-calc" min="0.1" max="14.0" step="0.1" value="4.0">
+            </div>
+
+            <div class="control-group">
+                <div class="control-row">
+                    <span>Osmolality (osmo)</span>
+                    <span id="ai-val-osmo">600</span>
+                </div>
+                <input type="range" id="ai-slider-osmo" min="150" max="1250" step="10" value="600">
+            </div>
+
+            <div class="control-group">
+                <div class="control-row">
+                    <span>Urea</span>
+                    <span id="ai-val-urea">250</span>
+                </div>
+                <input type="range" id="ai-slider-urea" min="10" max="650" step="10" value="250">
+            </div>
+
+            <div class="diagnosis-box" id="ml-risk-panel"
+                style="margin-top: 5px; margin-bottom: 5px; border-left-color: var(--text-sub);">
+                <div class="metric-title" style="color:var(--text-main); margin-bottom:8px;">Predicted Stone Risk</div>
+                <div id="ml-risk-level" style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">CALCULATING...
+                </div>
+                <div class="pain-bar-bg" style="background: rgba(0,0,0,0.3); margin-bottom: 4px;">
+                    <div class="pain-bar-fill" id="ml-risk-bar" style="width: 0%;"></div>
+                </div>
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 8px; color: var(--text-sub);">
+                    <span>Probability</span>
+                    <span id="ml-risk-prob" style="font-weight: bold;">0%</span>
+                </div>
+                <div id="ml-risk-explanation" style="font-size: 0.85rem; color: #ccc; line-height: 1.4;">Awaiting
+                    inputs...</div>
+            </div>
+
+            <hr style="border: 0; height: 1px; background: rgba(255,255,255,0.1); margin: 5px 0;">
+
+            <h2>Simulation Controls</h2>
+
+            <div class="control-group">
+                <div class="control-row">
+                    <span>Stone Diameter Overrride</span>
+                    <span id="stone-size-val">4.0 mm</span>
+                </div>
+                <input type="range" id="size-slider" min="0" max="16" step="0.5" value="4">
+            </div>
+
+            <div class="control-group">
+                <div class="control-row"><span>Patient Hydration Level</span></div>
+                <select id="hydration-select">
+                    <option value="0.5">Low (Dehydrated)</option>
+                    <option value="1.0" selected>Medium (Normal)</option>
+                    <option value="1.5">High (Well Hydrated)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <div class="control-row"><span>Proposed Treatment</span></div>
+                <select id="treatment-select">
+                    <option value="natural">Natural Passage</option>
+                    <option value="medication">Medication (Alpha-blockers)</option>
+                    <option value="laser">Laser Lithotripsy (URS)</option>
+                    <option value="surgery">Surgery (PCNL)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <div class="control-row">
+                    <span>Simulation Speed</span>
+                    <span id="speed-val">1.0x</span>
+                </div>
+                <input type="range" id="speed-slider" min="0.1" max="3" step="0.1" value="1.0">
+            </div>
+
+            <div class="control-group">
+                <h3>Camera Diagnostics</h3>
+                <div class="cam-controls">
+                    <button class="btn-cam active" onclick="setCameraMode('external')">External</button>
+                    <button class="btn-cam" onclick="setCameraMode('internal')">Internal</button>
+                    <button class="btn-cam" onclick="setCameraMode('follow')">Follow Target</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- BOTTOM PANEL: Timeline -->
+        <div class="panel bottom-panel">
+            <h3 style="margin:0; width: 120px;">Progression<br>Timeline</h3>
+            <div class="timeline-flex">
+                <span class="timeline-label">Crystal<br>Formation</span>
+                <input type="range" id="timeline-slider" min="0" max="100" value="10" style="flex:1;">
+                <span class="timeline-label" style="color: var(--accent-danger)">Severe<br>Blockage</span>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: Insights -->
+        <div class="panel right-panel">
+            <h2>Medical Insights</h2>
+
+            <div class="metric-grid">
+                <div class="metric-box">
+                    <div class="metric-title">Location</div>
+                    <div class="metric-value">Upper Ureter</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-title">Composition</div>
+                    <div class="metric-value">Ca. Oxalate</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-title">Severity Level</div>
+                    <div class="metric-value" id="ui-severity">LOW</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-title">Urine Flow Rate</div>
+                    <div class="metric-value" id="ui-flow">100% <span>(Clear)</span></div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-row">
+                    <span>Patient Pain Level</span>
+                    <span id="ui-pain-text">2/10 (Low)</span>
+                </div>
+                <div class="pain-bar-bg">
+                    <div class="pain-bar-fill" id="ui-pain-bar"></div>
+                </div>
+            </div>
+
+            <div class="diagnosis-box" id="diagnosis-panel">
+                <div class="metric-title" style="color:var(--text-main); margin-bottom:8px;">Live Diagnosis</div>
+                <span id="ui-diagnosis-text">Likely to pass naturally. High hydration recommended.</span>
+            </div>
+
+            <div class="diagnosis-box" id="ai-diagnosis-panel" style="margin-top: 10px;">
+                <div class="metric-title" style="color:var(--text-main); margin-bottom:8px;">✨ AI-Assisted
+                    Recommendation</div>
+                <div id="ai-treatment-text" style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">
+                    Analyzing...</div>
+                <div class="pain-bar-bg" style="background: rgba(0,0,0,0.3); margin-bottom: 4px;">
+                    <div class="pain-bar-fill" id="ai-confidence-bar" style="width: 0%;"></div>
+                </div>
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 8px; color: var(--text-sub);">
+                    <span>Confidence Score</span>
+                    <span id="ai-confidence-text" style="font-weight: bold;">0%</span>
+                </div>
+                <div id="ai-explanation-text" style="font-size: 0.85rem; color: #ccc; line-height: 1.4;">Awaiting
+                    telemetry...</div>
+            </div>
+
+            <div class="control-group">
+                <div class="metric-title">Treatment Outcome Preview</div>
+                <div style="font-size:0.85rem; line-height: 1.4; color: var(--text-sub);" id="ui-outcome-text">
+                    Success Rate: 90%<br>Recovery: 1-2 days<br>Risk: Minimal
+                </div>
+            </div>
+
+            <button class="btn-execute" onclick="executeTreatment()" id="btn-execute">Execute Prescribed
+                Treatment</button>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+        // -----------------------------------------
+        // UI BINDINGS
+        // -----------------------------------------
+        const uiSizeSlider = document.getElementById('size-slider');
+        const uiTimelineSlider = document.getElementById('timeline-slider');
+        const uiHydration = document.getElementById('hydration-select');
+        const uiTreatment = document.getElementById('treatment-select');
+        const uiSpeedSlider = document.getElementById('speed-slider');
+
+        const textSize = document.getElementById('stone-size-val');
+        const textSpeed = document.getElementById('speed-val');
+        const textSeverity = document.getElementById('ui-severity');
+        const textFlow = document.getElementById('ui-flow');
+        const textPain = document.getElementById('ui-pain-text');
+        const barPain = document.getElementById('ui-pain-bar');
+
+        const panelDiagnosis = document.getElementById('diagnosis-panel');
+        const textDiagnosis = document.getElementById('ui-diagnosis-text');
+        const textOutcome = document.getElementById('ui-outcome-text');
+        const btnExecute = document.getElementById('btn-execute');
+        const painOverlay = document.getElementById('pain-overlay');
+
+        // ML Risk Analysis Bindings
+        const aiSliderPh = document.getElementById('ai-slider-ph');
+        const aiSliderCalc = document.getElementById('ai-slider-calc');
+        const aiSliderOsmo = document.getElementById('ai-slider-osmo');
+        const aiSliderUrea = document.getElementById('ai-slider-urea');
+
+        const aiValPh = document.getElementById('ai-val-ph');
+        const aiValCalc = document.getElementById('ai-val-calc');
+        const aiValOsmo = document.getElementById('ai-val-osmo');
+        const aiValUrea = document.getElementById('ai-val-urea');
+
+        const mlRiskPanel = document.getElementById('ml-risk-panel');
+        const mlRiskLevel = document.getElementById('ml-risk-level');
+        const mlRiskBar = document.getElementById('ml-risk-bar');
+        const mlRiskProb = document.getElementById('ml-risk-prob');
+        const mlRiskExplanation = document.getElementById('ml-risk-explanation');
+
+        // AI Diagnosis Data Bindings
+        const aiDiagnosisPanel = document.getElementById('ai-diagnosis-panel');
+        const aiTreatmentText = document.getElementById('ai-treatment-text');
+        const aiConfidenceBar = document.getElementById('ai-confidence-bar');
+        const aiConfidenceText = document.getElementById('ai-confidence-text');
+        const aiExplanationText = document.getElementById('ai-explanation-text');
+
+        // Global State variables
+        let clock = new THREE.Clock();
+        let stone, kidney, controls, sLabel, flowParticles, particlePositions, particleSpeeds;
+        const particleCount = 1500;
+
+        let simSpeedMultiplier = 1.0;
+        let isTreating = false;
+        let treatmentTargetMode = null; // 'laser' or 'medication'
+        let stoneFragments = [];
+        let globalIsFragmented = false;
+
+        // Camera interpolation state
+        let currentCamMode = 'external';
+        let isCamTransitioning = false;
+
+        // -----------------------------------------
+        // SCENE SETUP
+        // -----------------------------------------
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 1.5, 5);
+
+        const canvasContainer = document.getElementById('canvas-container');
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.xr.enabled = true;
+        canvasContainer.appendChild(renderer.domElement);
+        document.body.appendChild(VRButton.createButton(renderer));
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        canvasContainer.appendChild(labelRenderer.domElement);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 0.5; controls.maxDistance = 15;
+        controls.target.set(0, 0, 0);
+
+        // Lighting
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(3, 5, 4); dirLight.castShadow = true;
+        scene.add(dirLight);
+        const rimLight = new THREE.DirectionalLight(0x0a84ff, 0.7);
+        rimLight.position.set(-3, 0, -4);
+        scene.add(rimLight);
+
+        // Load 3D Asset
+        new GLTFLoader().load('kidney.glb', (gltf) => {
+            kidney = gltf.scene;
+            kidney.scale.set(1.5, 1.5, 1.5);
+            kidney.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; if (c.material) c.material.transparent = true, c.material.opacity = 0.8; } });
+            scene.add(kidney);
+            document.getElementById('loading').style.opacity = 0;
+        }, undefined, () => {
+            document.getElementById('loading').innerHTML = "Kidney model not loaded.<br>Proceeding with isolated physiological simulation.";
+            setTimeout(() => document.getElementById('loading').style.opacity = 0, 3000);
+        });
+
+        // Procedural Stone
+        stone = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(1, 2),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true, emissive: 0x000000 })
+        );
+        stone.castShadow = true; stone.position.set(0, 0.2, 0);
+        const sDiv = document.createElement('div');
+        sDiv.className = 'annotation'; sDiv.innerHTML = '&#9888; Sub-Calculus';
+        sLabel = new CSS2DObject(sDiv); sLabel.position.set(0, 1.4, 0); stone.add(sLabel);
+        scene.add(stone);
+
+        // Flow Particles (Ureter)
+        const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        const _grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        _grad.addColorStop(0, 'rgba(255,245,180,1)'); _grad.addColorStop(0.4, 'rgba(255,230,120,0.5)'); _grad.addColorStop(1, 'rgba(255, 200, 50, 0)');
+        ctx.fillStyle = _grad; ctx.fillRect(0, 0, 64, 64);
+
+        const pGeo = new THREE.BufferGeometry();
+        particlePositions = new Float32Array(particleCount * 3);
+        particleSpeeds = new Float32Array(particleCount);
+        for (let i = 0; i < particleCount; i++) {
+            particlePositions[i * 3] = (Math.random() - 0.5) * 0.25;
+            particlePositions[i * 3 + 1] = Math.random() * 3 - 1.5;
+            particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
+            particleSpeeds[i] = 0.01 + Math.random() * 0.02;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        flowParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.1, map: new THREE.CanvasTexture(canvas), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+        scene.add(flowParticles);
+
+        // -----------------------------------------
+        // STATE MANAGEMENT & LOGIC
+        // -----------------------------------------
+        window.showAlert = function (msg, type = "danger") {
+            const el = document.createElement('div'); el.className = `alert-toast ${type}`; el.textContent = msg;
+            document.getElementById('alerts-container').appendChild(el);
+            setTimeout(() => el.classList.add('show'), 10);
+            setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 3500);
+        }
+
+        // Two-way databinding between Timeline and Size slider
+        let lastAlertedSevere = false;
+        uiTimelineSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value); // 0 to 100
+            // Map 0-100 timeline strictly to 0-16mm size
+            uiSizeSlider.value = (val / 100) * 16.0;
+            updateSimulationState();
+        });
+
+        uiSizeSlider.addEventListener('input', (e) => {
+            if (isTreating) return;
+            const size = parseFloat(e.target.value);
+            uiTimelineSlider.value = (size / 16.0) * 100;
+            updateSimulationState();
+        });
+
+        uiTreatment.addEventListener('change', updateSimulationState);
+        uiHydration.addEventListener('change', updateSimulationState);
+        uiSpeedSlider.addEventListener('input', (e) => {
+            simSpeedMultiplier = parseFloat(e.target.value);
+            textSpeed.textContent = simSpeedMultiplier.toFixed(1) + "x";
+        });
+
+        // -----------------------------------------
+        // EMBEDDED ML MODEL LOGIC
+        // -----------------------------------------
+        const ML_MODEL = {
+            intercept: 0.0815731559660756,
+            coef: { ph: -0.15370890184251151, calc: 1.3532117500358418, osmo: -0.21441933903032903, urea: -0.20939254613358343 },
+            mean: { ph: 6.036650860010558, calc: 4.017787812003584, osmo: 602.3333333333334, urea: 258.2 },
+            scale: { ph: 0.7078355568501644, calc: 2.999469009311526, osmo: 237.1313278895614, urea: 134.62690832238718 }
+        };
+
+        function calculateRiskScore(ph, calc, osmo, urea) {
+            const ph_scaled = (ph - ML_MODEL.mean.ph) / ML_MODEL.scale.ph;
+            const calc_scaled = (calc - ML_MODEL.mean.calc) / ML_MODEL.scale.calc;
+            const osmo_scaled = (osmo - ML_MODEL.mean.osmo) / ML_MODEL.scale.osmo;
+            const urea_scaled = (urea - ML_MODEL.mean.urea) / ML_MODEL.scale.urea;
+
+            const z = ML_MODEL.intercept +
+                (ML_MODEL.coef.ph * ph_scaled) +
+                (ML_MODEL.coef.calc * calc_scaled) +
+                (ML_MODEL.coef.osmo * osmo_scaled) +
+                (ML_MODEL.coef.urea * urea_scaled);
+            const probability = 1 / (1 + Math.exp(-z));
+            return probability * 100;
+        }
+
+        function updateMLRisk() {
+            if (isTreating) return;
+            const ph = parseFloat(aiSliderPh.value);
+            const calc = parseFloat(aiSliderCalc.value);
+            const osmo = parseFloat(aiSliderOsmo.value);
+            const urea = parseFloat(aiSliderUrea.value);
+
+            aiValPh.textContent = ph.toFixed(1);
+            aiValCalc.textContent = calc.toFixed(1);
+            aiValOsmo.textContent = osmo;
+            aiValUrea.textContent = urea;
+
+            const pop = calculateRiskScore(ph, calc, osmo, urea);
+            mlRiskProb.textContent = pop.toFixed(1) + "%";
+            mlRiskBar.style.width = pop + "%";
+
+            let riskStr = "";
+            let color = "";
+            let explanation = "";
+            let targetSize = 0;
+
+            if (pop < 30) {
+                riskStr = "LOW RISK";
+                color = "var(--accent-safe)";
+                explanation = "All parameters are within safe ranges. Very low probability of kidney stones based on AI prediction.";
+                targetSize = Math.max(0, (pop / 30) * 3.0); // 0 to 3mm
+            } else if (pop < 70) {
+                riskStr = "MEDIUM RISK";
+                color = "var(--accent-mod)";
+                explanation = "Elevated crystallization probability due to moderate factor imbalance. Hydration scaling recommended.";
+                targetSize = 4.0 + ((pop - 30) / 40.0) * 4.0; // 4 to 8mm
+            } else {
+                riskStr = "HIGH RISK";
+                color = "var(--accent-danger)";
+                explanation = "Critical parameters detected (e.g., highly elevated calcium or acidic pH). Stone formation likely imminent.";
+                targetSize = 9.0 + ((Math.min(99, pop) - 70) / 30.0) * 7.0; // 9 to 16mm
+            }
+
+            mlRiskLevel.textContent = riskStr;
+            mlRiskLevel.style.color = color;
+            mlRiskPanel.style.borderLeftColor = color;
+            mlRiskBar.style.background = color;
+            mlRiskExplanation.textContent = explanation;
+
+            // Connect to existing Simulation
+            uiSizeSlider.value = targetSize;
+            uiTimelineSlider.value = (targetSize / 16.0) * 100;
+            updateSimulationState();
+        }
+
+        aiSliderPh.addEventListener('input', updateMLRisk);
+        aiSliderCalc.addEventListener('input', updateMLRisk);
+        aiSliderOsmo.addEventListener('input', updateMLRisk);
+        aiSliderUrea.addEventListener('input', updateMLRisk);
+
+        // Call updateMLRisk initially to load initial state based on ML model defaults
+        setTimeout(updateMLRisk, 500);
+
+        // Core Update Logic
+        function updateSimulationState() {
+            if (isTreating) return;
+            let sizeMm = parseFloat(uiSizeSlider.value);
+            let sizeScale = sizeMm / 40.0; // scale 3D object proportionally
+
+            textSize.textContent = sizeMm.toFixed(1) + " mm";
+
+            // Stone Vis
+            if (sizeMm <= 0.1) {
+                stone.visible = false; sLabel.visible = false;
+            } else {
+                stone.visible = true; sLabel.visible = true;
+                stone.scale.set(sizeScale, sizeScale, sizeScale);
+            }
+
+            // Severity & Blockage Logic
+            // 0-4mm: Free flow. >4mm blockage begins. At 10mm blockage is 100%.
+            let blockagePercent = Math.max(0, Math.min(1, (sizeMm - 4.0) / 6.0));
+
+            let flowRate = Math.round((1.0 - blockagePercent) * 100);
+            let hydration = parseFloat(uiHydration.value); // 0.5, 1.0, 1.5
+            flowRate = Math.min(100, Math.round(flowRate * hydration));
+
+            textFlow.innerHTML = `${flowRate}% <span>(${flowRate > 80 ? 'Clear' : flowRate > 30 ? 'Restricted' : 'Blocked'})</span>`;
+
+            // Alert logic trigger
+            if (blockagePercent > 0.8 && !lastAlertedSevere) {
+                showAlert("Severe ureteral obstruction detected!", "danger");
+                lastAlertedSevere = true;
+            } else if (blockagePercent < 0.5) {
+                lastAlertedSevere = false;
+            }
+
+            // Severity & Diagnosis mappings
+            let color, sevText, diagText, diagBorder;
+            if (sizeMm === 0) {
+                color = "var(--accent-safe)"; sevText = "CLEAR"; diagText = "Ureter is clear. No stone detected.";
+            } else if (sizeMm < 5.0) {
+                color = "var(--accent-safe)"; sevText = "LOW"; diagText = "Likely to pass naturally. Hydration therapy advised.";
+            } else if (sizeMm <= 8.0) {
+                color = "var(--accent-mod)"; sevText = "MODERATE"; diagText = "Medical intervention required. Alpha-blocker medication recommended to assist passage.";
+            } else {
+                color = "var(--accent-danger)"; sevText = "HIGH"; diagText = "Unlikely to pass naturally. Surgical or Laser intervention explicitly required.";
+            }
+
+            textSeverity.textContent = sevText; textSeverity.style.color = color;
+            panelDiagnosis.style.borderLeftColor = color; textDiagnosis.textContent = diagText;
+
+            // 3D Coloring
+            if (sizeMm > 0) stone.material.color.set(color);
+
+            // Pain Level Calculation
+            let pain = Math.round((blockagePercent * 7) + (sizeMm / 16.0 * 3));
+            if (sizeMm === 0) pain = 0;
+            pain = Math.max(0, Math.min(10, pain));
+
+            barPain.style.width = `${pain * 10}%`;
+            barPain.style.background = pain > 7 ? 'var(--accent-danger)' : pain > 4 ? 'var(--accent-mod)' : 'var(--accent-safe)';
+            textPain.textContent = `${pain}/10 (${pain > 7 ? 'Severe' : pain > 4 ? 'Moderate' : 'Mild'})`;
+
+            // --- AI Diagnosis Logic ---
+            let aiTreatment = "";
+            let aiColor = "";
+            let aiConfidence = 0;
+            let aiExplanation = "";
+
+            if (sizeMm === 0) {
+                aiTreatment = "No Treatment Required";
+                aiColor = "var(--text-sub)";
+                aiConfidence = 100;
+                aiExplanation = "Ureter is clear of obstructions.";
+            } else if (sizeMm > 8.0 || flowRate < 30) {
+                aiTreatment = "Laser Treatment";
+                aiColor = "var(--accent-danger)"; // Red
+                let severityFactor = (sizeMm > 12) ? 20 : Math.max(0, sizeMm - 8) * 5;
+                let blockageFactor = (100 - flowRate) * 0.2;
+                aiConfidence = 70 + severityFactor + blockageFactor;
+                aiExplanation = `High risk. ${sizeMm > 8.0 ? `Stone (${sizeMm.toFixed(1)}mm) is too large` : `Severe flow restriction (${flowRate}%)`} requires immediate laser intervention.`;
+            } else if (sizeMm < 5.0 && flowRate > 60) {
+                aiTreatment = "Natural Passage";
+                aiColor = "var(--accent-safe)"; // Green
+                let sizeConf = (1 - (sizeMm / 5.0)) * 20;
+                let flowConf = (flowRate / 100) * 30;
+                aiConfidence = 50 + sizeConf + flowConf;
+                aiExplanation = `Based on small stone size (${sizeMm.toFixed(1)}mm) and good flow (${flowRate}%), the stone is highly likely to pass naturally.`;
+            } else {
+                aiTreatment = "Medication";
+                aiColor = "var(--accent-mod)"; // Yellow
+                let sizeSpread = Math.abs(sizeMm - 6.5) / 1.5;
+                aiConfidence = 90 - (sizeSpread * 15) - (pain / 10 * 10);
+                aiExplanation = `Stone size (${sizeMm.toFixed(1)}mm) and adequate flow (${flowRate}%) suggest alpha-blockers to facilitate passage.`;
+            }
+
+            aiConfidence = Math.round(Math.min(99, Math.max(10, aiConfidence)));
+
+            aiTreatmentText.textContent = aiTreatment;
+            aiTreatmentText.style.color = aiColor;
+            aiDiagnosisPanel.style.borderLeftColor = aiColor;
+
+            aiConfidenceBar.style.width = `${aiConfidence}%`;
+            aiConfidenceBar.style.background = aiColor;
+            aiConfidenceText.textContent = `${aiConfidence}%`;
+
+            aiExplanationText.textContent = aiExplanation;
+            // ---------------------------
+
+            // Outcome Preview based on selected treatment
+            let t = uiTreatment.value;
+            let outText = "";
+            if (t === "natural") {
+                if (sizeMm < 5) outText = "Success Rate: High (80%)<br>Recovery: 1-4 Weeks<br>Risk: Minimal";
+                else if (sizeMm <= 8) outText = "Success Rate: Low (20%)<br>Recovery: Unpredictable<br>Risk: Moderate (Renal colic)";
+                else outText = "Success Rate: Extremely Low<br>Recovery: N/A<br>Risk: Critical (Kidney damage)";
+            } else if (t === "medication") {
+                if (sizeMm <= 8) outText = "Success Rate: Good (70%)<br>Recovery: 1-2 Weeks<br>Risk: Low";
+                else outText = "Success Rate: Poor (10%)<br>Recovery: N/A<br>Risk: High";
+            } else if (t === "laser") {
+                outText = "Success Rate: Excellent (95%)<br>Recovery: 24-48 Hours<br>Risk: Low (Outpatient)";
+            } else if (t === "surgery") {
+                outText = "Success Rate: Excellent (98%)<br>Recovery: 1-2 Weeks<br>Risk: Moderate (Invasive)";
+            }
+            if (sizeMm === 0) outText = "No treatment necessary.";
+            textOutcome.innerHTML = outText;
+
+            // Pain overlay aesthetic
+            painOverlay.style.boxShadow = `inset 0 0 0px rgba(255, 59, 48, 0)`;
+        }
+
+        // Run setup immediately
+        updateSimulationState();
+
+        // -----------------------------------------
+        // TREATMENT EXECUTION
+        // -----------------------------------------
+        window.executeTreatment = function () {
+            let sizeMm = parseFloat(uiSizeSlider.value);
+            let t = uiTreatment.value;
+            if (sizeMm <= 0.1) return;
+
+            if (t === "natural" && sizeMm > 6.0) return showAlert("Stone too large to pass naturally.", "warning");
+            if (t === "medication" && sizeMm > 9.0) return showAlert("Medication insufficient for stone mass.", "warning");
+
+            // Cleanup any existing fragments from previous tests
+            stoneFragments.forEach(f => { scene.remove(f); f.geometry.dispose(); f.material.dispose(); });
+            stoneFragments = [];
+
+            isTreating = true;
+            globalIsFragmented = false;
+            treatmentTargetMode = t;
+            btnExecute.textContent = "Executing Procedure...";
+            btnExecute.style.opacity = "0.5";
+            showAlert("Initiating Medical Procedure...", "success");
+        }
+
+        // -----------------------------------------
+        // CAMERA HANDLING
+        // -----------------------------------------
+        window.setCameraMode = function (mode) {
+            currentCamMode = mode;
+            isCamTransitioning = true;
+            document.querySelectorAll('.btn-cam').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+
+            // Re-enable manual controls naturally after lerp finishes
+            setTimeout(() => { isCamTransitioning = false; }, 1500);
+        }
+
+        // -----------------------------------------
+        // RENDER LOOP
+        // -----------------------------------------
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight); labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const targetPos = new THREE.Vector3();
+        const targetLook = new THREE.Vector3();
+
+        function animate() {
+            let dt = clock.getDelta() * simSpeedMultiplier;
+            let time = clock.getElapsedTime() * simSpeedMultiplier;
+
+            // Camera LERP sequence
+            if (isCamTransitioning || currentCamMode === 'follow') {
+                if (currentCamMode === 'external') { targetPos.set(0, 1.5, 5); targetLook.set(0, 0, 0); }
+                else if (currentCamMode === 'internal') { targetPos.set(0, -0.2, 1.5); targetLook.set(0, 0.4, 0); }
+                else if (currentCamMode === 'follow' && stone.visible) {
+                    targetPos.copy(stone.position).add(new THREE.Vector3(0, 0.2, 1.0));
+                    targetLook.copy(stone.position);
+                }
+                camera.position.lerp(targetPos, 0.05); controls.target.lerp(targetLook, 0.05);
+            }
+            controls.update();
+
+            // Stone idle
+            if (stone && stone.visible) {
+                stone.position.y = 0.2 + Math.sin(time * 2) * 0.02;
+
+                let sizeMm = parseFloat(uiSizeSlider.value);
+                if (!isTreating && sizeMm > 8.0) {
+                    const pulse = (Math.sin(time * 5) + 1) / 2;
+                    painOverlay.style.boxShadow = `inset 0 0 150px rgba(255, 59, 48, ${0.1 + pulse * 0.2})`;
+                    stone.material.emissive.setHex(0xff0000); stone.material.emissiveIntensity = 0.2 + pulse * 0.4;
+                } else {
+                    stone.material.emissiveIntensity = 0;
+                }
+            }
+
+            // Treatment Logic (shrinking step logic)
+            if (isTreating) {
+                let currentMm = parseFloat(uiSizeSlider.value);
+                // Laser decays super fast, medication slow.
+                let decayRate = (treatmentTargetMode === 'laser' || treatmentTargetMode === 'surgery') ? 12.0 : 4.0;
+                currentMm -= (decayRate * dt);
+
+                if (stone.visible) {
+                    // Rotational spin for breakdown
+                    stone.rotation.x += dt * 5; stone.rotation.y += dt * 5;
+                    if (treatmentTargetMode === 'laser') stone.material.color.setHex(Math.random() > 0.5 ? 0x00c6ff : 0xffffff);
+                }
+
+                // Multi-Stone Fragmentation Event
+                let isViolentProcedure = (treatmentTargetMode === 'laser' || treatmentTargetMode === 'surgery');
+                if (isViolentProcedure && currentMm <= 6.0 && currentMm > 0 && !globalIsFragmented) {
+                    globalIsFragmented = true;
+                    stone.visible = false;
+                    if (sLabel) sLabel.visible = false;
+
+                    // Spawn physical tumbling fragments
+                    let numFragments = 5 + Math.floor(Math.random() * 3);
+                    for (let i = 0; i < numFragments; i++) {
+                        let fGeo = new THREE.IcosahedronGeometry(0.8, 0);
+                        let fMat = stone.material.clone();
+                        fMat.emissiveIntensity = 0;
+                        let frag = new THREE.Mesh(fGeo, fMat);
+
+                        let baseScale = (currentMm / 40.0) * (0.3 + Math.random() * 0.4);
+                        frag.scale.set(baseScale, baseScale, baseScale);
+
+                        frag.position.copy(stone.position);
+                        frag.position.add(new THREE.Vector3((Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1));
+
+                        frag.userData = {
+                            vx: (Math.random() - 0.5) * 3.0,
+                            vy: -Math.random() * 2.0 - 0.5,
+                            vz: (Math.random() - 0.5) * 3.0,
+                            rx: (Math.random() - 0.5) * 15,
+                            ry: (Math.random() - 0.5) * 15
+                        };
+                        scene.add(frag);
+                        stoneFragments.push(frag);
+                    }
+                }
+
+                if (currentMm <= 0.0) {
+                    currentMm = 0.0;
+                    isTreating = false;
+                    uiSizeSlider.value = 0; uiTimelineSlider.value = 0;
+                    updateSimulationState();
+
+                    btnExecute.textContent = "Execute Prescribed Treatment"; btnExecute.style.opacity = "1";
+                    stone.rotation.set(0, 0, 0);
+                    showAlert("Procedure Complete. Stone Cleared.", "success");
+                } else {
+                    uiSizeSlider.value = currentMm;
+                    uiTimelineSlider.value = (currentMm / 16.0) * 100;
+                    if (stone.visible) {
+                        let sizeScale = currentMm / 40.0;
+                        stone.scale.set(sizeScale, sizeScale, sizeScale);
+                    }
+                }
+            }
+
+            // Animate tumbling multi-stone fragments independently
+            for (let i = stoneFragments.length - 1; i >= 0; i--) {
+                let frag = stoneFragments[i];
+                frag.position.x += frag.userData.vx * dt;
+                frag.position.y += frag.userData.vy * dt;
+                frag.position.z += frag.userData.vz * dt;
+
+                frag.rotation.x += frag.userData.rx * dt;
+                frag.rotation.y += frag.userData.ry * dt;
+
+                // Ureter flow physics (acceleration & narrowing)
+                frag.userData.vy -= dt * 3.0;
+                frag.userData.vx *= 0.95;
+                frag.userData.vz *= 0.95;
+
+                // Melt away gracefully like pulverized sand
+                if (frag.scale.x > 0.001) frag.scale.multiplyScalar(1 - (dt * 1.5));
+
+                if (frag.position.y < -2.5 || frag.scale.x <= 0.001) {
+                    scene.remove(frag);
+                    frag.geometry.dispose(); frag.material.dispose();
+                    stoneFragments.splice(i, 1);
+                }
+            }
+
+            // Urine Flow Logic
+            if (flowParticles) {
+                let sizeMm = parseFloat(uiSizeSlider.value);
+                let hydration = parseFloat(uiHydration.value);
+                let blockage = Math.max(0, Math.min(1, (sizeMm - 4.0) / 6.0));
+
+                const pos = flowParticles.geometry.attributes.position.array;
+                let stoneTop = 0.2 + (sizeMm / 40.0) * 0.8;
+
+                for (let i = 0; i < particleCount; i++) {
+                    let y = pos[i * 3 + 1];
+                    let speed = particleSpeeds[i] * hydration * simSpeedMultiplier * 1.5;
+
+                    y -= speed;
+                    if (y < stoneTop && y > -0.2 && stone.visible) {
+                        if (Math.random() < blockage) {
+                            y = stoneTop + Math.random() * 0.3; // Pool above
+                            let poolW = 0.25 + (blockage * 0.4);
+                            pos[i * 3] += (Math.random() - 0.5) * 0.06; pos[i * 3 + 2] += (Math.random() - 0.5) * 0.06;
+                            pos[i * 3] = Math.max(-poolW, Math.min(poolW, pos[i * 3]));
+                            pos[i * 3 + 2] = Math.max(-poolW, Math.min(poolW, pos[i * 3 + 2]));
+                        } else {
+                            // Fluid passes through tightly
+                            pos[i * 3] *= 0.96; pos[i * 3 + 2] *= 0.96;
+                        }
+                    }
+
+                    if (y < -2.0) {
+                        y = 1.0 + Math.random() * 0.5;
+                        pos[i * 3] = (Math.random() - 0.5) * 0.25; pos[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
+                    }
+                    pos[i * 3 + 1] = y;
+                }
+                flowParticles.geometry.attributes.position.needsUpdate = true;
+            }
+
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        renderer.setAnimationLoop(animate);
+    </script>
+</body>
+
+</html>
