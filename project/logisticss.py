@@ -4,7 +4,7 @@ from sklearn.preprocessing import StandardScaler
 import numpy as np
 
 # Load dataset
-df = pd.read_csv('../kidney-stone-dataset.csv')
+df = pd.read_csv(r'C:\Users\Lenovo\6thsem\Kidney\kidney-stone-dataset.csv')
 
 features = ['ph', 'calc', 'osmo', 'urea']
 X = df[features]

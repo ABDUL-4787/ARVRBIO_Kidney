@@ -4,7 +4,7 @@ from sklearn.metrics import accuracy_score, classification_report
 from sklearn.model_selection import train_test_split
 
 # Load dataset
-df = pd.read_csv('../kidney-stone-dataset.csv')
+df = pd.read_csv(r'C:\Users\Lenovo\6thsem\Kidney\kidney-stone-dataset.csv')
 
 # Features to use
 features = ['ph', 'calc', 'osmo', 'urea']
